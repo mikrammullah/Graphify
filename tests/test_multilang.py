@@ -28,6 +28,22 @@ def _edges_with_relation(result, *relations):
     return [e for e in result["edges"] if e["relation"] in relations]
 
 
+def _normalize_symbol_label(label: str) -> str:
+    return label.strip("()").lstrip(".")
+
+
+def _edge_labels(result, relation, context=None):
+    labels = {n["id"]: _normalize_symbol_label(n["label"]) for n in result["nodes"]}
+    pairs = set()
+    for e in result["edges"]:
+        if e.get("relation") != relation:
+            continue
+        if context is not None and e.get("context") != context:
+            continue
+        pairs.add((labels.get(e["source"], e["source"]), labels.get(e["target"], e["target"])))
+    return pairs
+
+
 # ── TypeScript ────────────────────────────────────────────────────────────────
 
 def test_ts_finds_class():
@@ -127,6 +143,27 @@ def test_go_no_dangling_edges():
             assert e["source"] in node_ids
 
 
+def test_go_embeds_struct_field():
+    r = extract_go(FIXTURES / "sample.go")
+    assert ("DataProcessor", "BaseProcessor") in _edge_labels(r, "embeds")
+
+
+def test_go_interface_embedding_emits_embeds():
+    r = extract_go(FIXTURES / "sample.go")
+    assert ("ReaderLogger", "Logger") in _edge_labels(r, "embeds")
+
+
+def test_go_struct_named_field_emits_field_context():
+    r = extract_go(FIXTURES / "sample.go")
+    assert ("DataProcessor", "Result") in _edge_labels(r, "references", "field")
+
+
+def test_go_method_parameter_return_contexts():
+    r = extract_go(FIXTURES / "sample.go")
+    assert ("Build", "DataProcessor") in _edge_labels(r, "references", "parameter_type")
+    assert ("Build", "Result") in _edge_labels(r, "references", "return_type")
+
+
 # ── Rust ──────────────────────────────────────────────────────────────────────
 
 def test_rust_finds_struct():
@@ -175,6 +212,29 @@ def test_rust_no_dangling_edges():
     for e in r["edges"]:
         if e["relation"] in ("contains", "method", "calls"):
             assert e["source"] in node_ids
+
+
+def test_rust_trait_impl_emits_implements():
+    r = extract_rust(FIXTURES / "sample.rs")
+    assert ("DataProcessor", "Processor") in _edge_labels(r, "implements")
+
+
+def test_rust_supertrait_emits_inherits():
+    r = extract_rust(FIXTURES / "sample.rs")
+    assert ("Logger", "Processor") in _edge_labels(r, "inherits")
+
+
+def test_rust_struct_field_emits_field_context():
+    r = extract_rust(FIXTURES / "sample.rs")
+    assert ("DataProcessor", "Result") in _edge_labels(r, "references", "field")
+    assert ("DataProcessor", "DataProcessor") not in _edge_labels(r, "references", "field")
+
+
+def test_rust_method_parameter_return_and_generic_contexts():
+    r = extract_rust(FIXTURES / "sample.rs")
+    assert ("build", "DataProcessor") in _edge_labels(r, "references", "parameter_type")
+    assert ("build", "Result") in _edge_labels(r, "references", "return_type")
+    assert ("build", "DataProcessor") in _edge_labels(r, "references", "generic_arg")
 
 
 def test_rust_no_cross_crate_spurious_edges():
