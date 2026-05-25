@@ -51,16 +51,41 @@ def _strip_diacritics(text: str) -> str:
     return "".join(c for c in nfkd if not unicodedata.combining(c))
 
 
+def _has_cjk(text: str) -> bool:
+    return any("一" <= ch <= "鿿" for ch in text)
+
+
+def _segment_cjk(text: str) -> list[str]:
+    """Segment CJK text using jieba if available, else character bigrams."""
+    try:
+        import jieba  # type: ignore[import-untyped]
+        return [w for w in jieba.cut(text) if len(w.strip()) > 0]
+    except ImportError:
+        # Fallback: character bigrams
+        return [text[i:i + 2] for i in range(len(text) - 1)] or [text]
+
+
+def _is_searchable(term: str) -> bool:
+    """True if term is CJK, non-English, or an English word longer than 2 chars."""
+    if all("a" <= ch <= "z" for ch in term):
+        return len(term) > 2
+    return True
+
+
 def _query_terms(question: str) -> list[str]:
-    """Split a query into searchable terms, filtering only short English terms."""
+    """Split a query into searchable terms, segmenting CJK text."""
     terms: list[str] = []
     for raw in question.split():
         term = raw.lower().strip()
         if not term:
             continue
-        is_english_only = all("a" <= ch <= "z" for ch in term)
-        if not is_english_only or len(term) > 2:
-            terms.append(term)
+        candidates = _segment_cjk(term) if _has_cjk(term) else [term]
+        if _has_cjk(term) and len(term) > 1 and term not in candidates:
+            candidates.append(term)
+        for seg in candidates:
+            seg = seg.strip()
+            if seg and _is_searchable(seg):
+                terms.append(seg)
     return terms
 
 
