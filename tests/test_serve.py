@@ -82,7 +82,10 @@ def test_score_nodes_source_file_partial():
 
 def test_query_terms_filters_only_short_english_terms():
     terms = _query_terms("前端 dependency 依赖 install 安装 to of 包管理器 项目约定 a前")
-    assert terms == ["前端", "dependency", "依赖", "install", "安装", "包管理器", "项目约定", "a前"]
+    # jieba segments + original kept when different: "包管理器"→["包","管理器","包管理器"],
+    # "项目约定"→["项目","约定","项目约定"], "a前"→["a"(filtered),"前","a前"]
+    # Single-word CJK ("前端","依赖","安装") not duplicated since segment == original
+    assert terms == ["前端", "dependency", "依赖", "install", "安装", "包", "管理器", "包管理器", "项目", "约定", "项目约定", "前", "a前"]
 
 
 def test_query_graph_text_keeps_short_non_english_terms():
@@ -441,3 +444,66 @@ def test_query_graph_text_context_filter_aliases_resolve():
     # Pass-through for already-canonical values
     assert _normalize_context_filters(["parameter_type"]) == ["parameter_type"]
     assert _normalize_context_filters(["field"]) == ["field"]
+
+
+# --- CJK segmentation ---
+
+def test_query_terms_cjk_segments_with_jieba():
+    """CJK text should be segmented into words, with original term kept for exact match."""
+    terms = _query_terms("页面路由")
+    assert "路由" in terms
+    assert "页面" in terms
+    assert "页面路由" in terms  # original kept for exact matching
+
+
+def test_query_terms_cjk_mixed():
+    """Mixed CJK and English text should be handled correctly."""
+    terms = _query_terms("前端 router 路由配置")
+    assert "前端" in terms
+    assert "router" in terms
+    assert "路由" in terms
+    assert "配置" in terms
+
+
+def test_query_terms_cjk_no_jieba_fallback(monkeypatch):
+    """When jieba is not installed, fallback to character bigrams."""
+    import graphify.serve as serve_mod
+    real_import = __builtins__.__import__ if hasattr(__builtins__, '__import__') else __import__
+
+    def mock_import(name, *args, **kwargs):
+        if name == "jieba":
+            raise ImportError("mocked")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.__import__", mock_import)
+    terms = serve_mod._query_terms("页面路由")
+    # bigram fallback: ["页面", "面路", "路由"] + original "页面路由"
+    assert "页面" in terms
+    assert "路由" in terms
+    assert "页面路由" in terms
+    assert len(terms) == 4
+
+
+def test_score_nodes_cjk_substring_match():
+    """Searching for '路由' should match a node with label containing '路由'."""
+    G = nx.Graph()
+    G.add_node("n1", label="路由桥接核对表", source_file="doc.md", community=0)
+    G.add_node("n2", label="其他内容", source_file="doc.md", community=0)
+    scored = _score_nodes(G, ["路由"])
+    nids = [nid for _, nid in scored]
+    assert "n1" in nids
+    assert "n2" not in nids
+
+
+def test_query_text_cjk_finds_routing_nodes():
+    """Full pipeline: '页面路由' should find nodes with '路由' in label."""
+    G = nx.Graph()
+    G.add_node("parent", label="页面路由规范", source_file="doc.md", source_location="L1", community=0)
+    G.add_node("child", label="路由桥接核对表", source_file="doc.md", source_location="L10", community=0)
+    G.add_edge("parent", "child", relation="contains", confidence="EXTRACTED")
+    text = _query_graph_text(G, "页面路由", mode="bfs", depth=2)
+    assert "No matching nodes found." not in text
+    assert "路由" in text
+
+
+
