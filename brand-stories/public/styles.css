@@ -1,3 +1,9 @@
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/cormorant-garamond-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: italic; font-weight: 400; font-display: swap; src: url(/fonts/cormorant-garamond-latin-400-italic.woff2) format('woff2'); }
+@font-face { font-family: 'Cormorant Garamond'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/cormorant-garamond-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/inter-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/inter-latin-500-normal.woff2) format('woff2'); }
+
 :root {
   --ivory: #f6f3ee;
   --paper: #fbf9f5;
@@ -139,6 +145,8 @@ textarea { resize: vertical; min-height: 160px; }
 
 /* Footer */
 .site-footer { border-top: 1px solid var(--line); padding: 32px 0; font-size: 14px; }
+.footer-links { display: flex; gap: 20px; flex-wrap: wrap; }
+.footer-links a { color: var(--ink-soft); }
 .footer-inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .site-footer [data-brand] { font: 500 18px/1 var(--serif); }
 
@@ -154,3 +162,19 @@ textarea { resize: vertical; min-height: 160px; }
 .mod-actions input { max-width: 320px; }
 .consent-box { font-size: 13px; color: var(--ink-soft); background: var(--ivory); padding: 10px 12px; margin: 10px 0; }
 .login { max-width: 420px; margin: 72px auto; background: var(--paper); padding: 36px; border: 1px solid var(--line); }
+
+/* Load more, withdraw link, simple pages */
+.more-row { display: flex; justify-content: center; margin-top: 16px; }
+.withdraw-box { background: var(--ivory); padding: 16px; margin: 20px 0; font-size: 14px; }
+.withdraw-box p { margin: 0 0 12px; }
+.copy-row { display: flex; gap: 8px; }
+.copy-row input { font-size: 13px; }
+.page { max-width: 720px; padding-top: 64px; padding-bottom: 96px; }
+.page h1 { font: 400 clamp(36px, 4vw, 52px)/1.1 var(--serif); margin: 0 0 24px; }
+.page h2 { font: 400 26px/1.2 var(--serif); margin: 40px 0 8px; }
+.page p, .page li { color: #2c2925; }
+.notice { border-left: 2px solid var(--bronze); padding: 8px 14px; background: var(--paper); font-size: 14px; }
+.success { color: #2f5d3a; }
+.audit { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--paper); }
+.audit th, .audit td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.audit th { font-weight: 500; }

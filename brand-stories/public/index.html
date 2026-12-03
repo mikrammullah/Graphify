@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Maison Atelier — The First Collection</title>
   <meta name="description" content="A house built on the stories of the people who wear it. Share yours." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&display=swap" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
@@ -72,9 +72,10 @@
         <h2 id="stories-title" class="section-title">Stories</h2>
         <p class="muted">Read or listen. Every story here was shared, reviewed and published with its author's consent.</p>
       </div>
-      <div id="story-list" class="story-list" aria-live="polite">
+      <div id="story-list" class="story-list" aria-live="polite" aria-busy="true">
         <p class="muted">Loading stories…</p>
       </div>
+      <div class="more-row"><button type="button" class="btn btn-ghost" id="load-more" hidden>Load more stories</button></div>
     </section>
 
     <section id="share" class="share" aria-labelledby="share-title">
@@ -132,6 +133,7 @@
             <p id="consent-err" class="error" role="alert"></p>
           </div>
 
+          <p class="hint">See how we handle your story and recording in our <a href="/privacy">privacy notice</a>.</p>
           <p id="form-err" class="error form-error" role="alert"></p>
           <button type="submit" class="btn btn-primary" id="submit-btn">Submit for review</button>
         </form>
@@ -139,6 +141,13 @@
         <div id="thanks" class="thanks" hidden tabindex="-1">
           <h3>Thank you.</h3>
           <p>Your story is with our editors. Once it has been reviewed it will appear in the archive under your username.</p>
+          <div class="withdraw-box" id="withdraw-box" hidden>
+            <p><strong>Keep this private link.</strong> It is the only way to withdraw your story yourself, before or after it is published. We can't show it again.</p>
+            <div class="copy-row">
+              <input id="withdraw-url" readonly aria-label="Your private withdraw link" />
+              <button type="button" class="btn btn-ghost" id="copy-link">Copy</button>
+            </div>
+          </div>
           <button type="button" class="btn btn-ghost" id="another">Share another</button>
         </div>
       </div>
@@ -148,7 +157,7 @@
   <footer class="site-footer">
     <div class="wrap footer-inner">
       <span data-brand>Maison Atelier</span>
-      <span class="muted">To remove a published story, contact us with your username.</span>
+      <span class="footer-links"><a href="/privacy">Privacy</a><a href="/withdraw">Withdraw a story</a><a href="/admin">Moderators</a></span>
     </div>
   </footer>
 

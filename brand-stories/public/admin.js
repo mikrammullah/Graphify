@@ -1,39 +1,38 @@
-// Moderation desk: review pending stories, approve / reject / unpublish / delete.
+// Moderation desk: cookie session (HttpOnly), review / approve / reject / unpublish / delete, activity log.
 const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); kids.forEach((k) => k != null && n.append(k)); return n; };
-let token = sessionStorage.getItem('adminToken') || '';
-let status = 'pending';
+const LABELS = { pending: 'Pending', approved: 'Published', rejected: 'Rejected', audit: 'Activity' };
+let view = 'pending';
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
-  if (res.status === 401) { signOut('Token was not accepted.'); throw new Error('unauthorized'); }
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Request failed');
-  return res.json();
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !/\/(login|me)$/.test(path)) { showLogin('Your session has ended. Please sign in again.'); throw new Error('unauthorized'); }
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
 }
 
-function signOut(msg = '') {
-  token = '';
-  sessionStorage.removeItem('adminToken');
-  $('#desk').hidden = true; $('#logout').hidden = true; $('#login').hidden = false;
-  $('#login-err').textContent = msg;
+function showLogin(msg = '') {
+  $('#desk').hidden = true; $('#logout').hidden = true; $('#who').textContent = '';
+  $('#login').hidden = false; $('#login-err').textContent = msg;
+  $('#email').focus();
 }
-
-async function audioFor(id) {
-  // Pending audio is not public, so fetch it with the token and play from a blob URL.
-  const res = await fetch(`/api/stories/${id}/audio`, { headers: { Authorization: `Bearer ${token}` } });
-  return res.ok ? URL.createObjectURL(await res.blob()) : null;
+function showDesk(email) {
+  $('#login').hidden = true; $('#desk').hidden = false; $('#logout').hidden = false;
+  $('#who').textContent = email;
+  load();
 }
 
 function card(s) {
-  const note = el('input', { placeholder: 'Internal note (optional)', value: s.reviewNote || '' });
-  note.setAttribute('aria-label', `Review note for ${s.username}`);
+  const note = el('input', { placeholder: 'Internal note (optional)', value: s.reviewNote || '', maxLength: 300 });
+  note.setAttribute('aria-label', `Review note for @${s.username}`);
   const act = (action, label, cls = 'btn btn-ghost') => {
     const b = el('button', { type: 'button', className: cls, textContent: label });
     b.addEventListener('click', async () => {
-      if (action === 'delete' && !confirm(`Permanently delete @${s.username}'s story and recording?`)) return;
+      if (action === 'delete' && !confirm(`Permanently delete @${s.username}'s story and recording? This cannot be undone.`)) return;
       b.disabled = true;
       try { await api(`/api/admin/stories/${s.id}/${action}`, { method: 'POST', body: JSON.stringify({ note: note.value }) }); load(); }
-      catch (e) { b.disabled = false; alert(e.message); }
+      catch (e) { b.disabled = false; if (e.message !== 'unauthorized') alert(e.message); }
     });
     return b;
   };
@@ -43,27 +42,46 @@ function card(s) {
   if (s.status === 'approved') actions.append(act('reject', 'Unpublish'));
   actions.append(note, act('delete', 'Delete', 'link-btn'));
 
-  const audio = s.hasAudio ? el('audio', { controls: true }) : null;
-  if (audio) audioFor(s.id).then((u) => u && (audio.src = u));
+  // Same-origin request carries the session cookie, so pending audio plays for moderators only.
+  const audio = s.hasAudio ? el('audio', { controls: true, preload: 'none', src: `/api/stories/${s.id}/audio` }) : null;
+  const reviewed = s.reviewedBy ? ` · ${LABELS[s.status].toLowerCase()} by ${s.reviewedBy} ${new Date(s.publishedAt).toLocaleString()}` : '';
 
   return el('article', { className: 'mod-card' },
     el('h3', { textContent: s.title || '(untitled)' }),
-    el('p', { className: 'muted', textContent: `@${s.username} · submitted ${new Date(s.createdAt).toLocaleString()}` }),
+    el('p', { className: 'muted', textContent: `@${s.username} · submitted ${new Date(s.createdAt).toLocaleString()}${reviewed}` }),
     audio,
     s.body ? el('p', { className: 'story-body', textContent: s.body }) : null,
-    el('div', { className: 'consent-box', textContent: `Consent ${s.consent.version} given ${new Date(s.consent.at).toLocaleString()}: “${s.consent.text}”` }),
+    el('div', { className: 'consent-box', textContent: `Consent ${s.consent.version}, given ${new Date(s.consent.at).toLocaleString()}: “${s.consent.text}”` }),
     actions);
+}
+
+function auditTable(entries) {
+  if (!entries.length) return el('div', { className: 'empty', textContent: 'No activity yet.' });
+  const tbody = el('tbody');
+  for (const e of entries) {
+    tbody.append(el('tr', {},
+      el('td', { textContent: new Date(e.at).toLocaleString() }),
+      el('td', { textContent: e.actor }),
+      el('td', { textContent: e.action }),
+      el('td', { textContent: e.username ? '@' + e.username : '' }),
+      el('td', { textContent: e.note })));
+  }
+  const head = el('tr', {}, ...['When', 'Who', 'Action', 'Story', 'Note'].map((h) => el('th', { scope: 'col', textContent: h })));
+  return el('table', { className: 'audit' }, el('thead', {}, head), tbody);
 }
 
 async function load() {
   const q = $('#queue');
   q.replaceChildren(el('p', { className: 'muted', textContent: 'Loading…' }));
+  document.querySelectorAll('[role=tab]').forEach((t) => t.setAttribute('aria-selected', String(t.dataset.status === view)));
   try {
-    const { stories, counts } = await api(`/api/admin/stories?status=${status}`);
+    if (view === 'audit') {
+      const { entries } = await api('/api/admin/audit');
+      return q.replaceChildren(auditTable(entries));
+    }
+    const { stories, counts } = await api(`/api/admin/stories?status=${view}`);
     document.querySelectorAll('[role=tab]').forEach((t) => {
-      const label = { pending: 'Pending', approved: 'Published', rejected: 'Rejected' }[t.dataset.status];
-      t.textContent = `${label} (${counts[t.dataset.status]})`;
-      t.setAttribute('aria-selected', String(t.dataset.status === status));
+      if (t.dataset.status in counts) t.textContent = `${LABELS[t.dataset.status]} (${counts[t.dataset.status]})`;
     });
     q.replaceChildren(...(stories.length ? stories.map(card) : [el('div', { className: 'empty', textContent: 'Nothing here.' })]));
   } catch (e) {
@@ -71,17 +89,22 @@ async function load() {
   }
 }
 
-$('#login').addEventListener('submit', (e) => {
+$('#login').addEventListener('submit', async (e) => {
   e.preventDefault();
-  token = $('#token').value.trim();
-  sessionStorage.setItem('adminToken', token);
-  open();
+  const btn = $('#login-btn');
+  btn.disabled = true;
+  $('#login-err').textContent = '';
+  try {
+    const { email } = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ email: $('#email').value, password: $('#password').value }) });
+    $('#password').value = '';
+    showDesk(email);
+  } catch (err) {
+    $('#login-err').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
 });
-$('#logout').addEventListener('click', () => signOut());
-document.querySelectorAll('[role=tab]').forEach((t) => t.addEventListener('click', () => { status = t.dataset.status; load(); }));
+$('#logout').addEventListener('click', async () => { await api('/api/admin/logout', { method: 'POST', body: '{}' }).catch(() => {}); showLogin(); });
+document.querySelectorAll('[role=tab]').forEach((t) => t.addEventListener('click', () => { view = t.dataset.status; load(); }));
 
-function open() {
-  $('#login').hidden = true; $('#desk').hidden = false; $('#logout').hidden = false;
-  load();
-}
-if (token) open();
+api('/api/admin/me').then(({ email }) => showDesk(email)).catch(() => showLogin());

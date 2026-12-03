@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <meta name="robots" content="noindex" />
+  <title>Withdraw your story</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner"><a class="wordmark" href="/" data-brand>Maison Atelier</a><nav aria-label="Primary"><ul class="nav"><li><a class="nav-cta" href="/#stories">Stories</a></li></ul></nav></div>
+  </header>
+  <main class="wrap page">
+    <h1>Withdraw your story</h1>
+    <div id="with-link" hidden>
+      <p>This permanently deletes your story and any voice recording from our site, whether it is waiting for review or already published. It cannot be undone.</p>
+      <button type="button" class="btn btn-primary" id="withdraw-btn">Withdraw and delete my story</button>
+      <p class="error" id="withdraw-err" role="alert"></p>
+    </div>
+    <p id="done" class="success" hidden tabindex="-1">Your story and recording have been deleted.</p>
+    <div id="no-link" hidden>
+      <p>Open the private link you were given after submitting your story. It looks like <code>/withdraw#…</code>.</p>
+      <p>If you've lost it, email us from the address you'd like us to reply to, with your username and roughly when you submitted. We'll remove the story after confirming it's yours.</p>
+      <p id="contact"></p>
+    </div>
+  </main>
+  <script type="module" src="/withdraw.js"></script>
+</body>
+</html>

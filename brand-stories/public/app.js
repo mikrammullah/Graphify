@@ -73,20 +73,29 @@ function renderStory(s) {
   );
 }
 
-async function loadStories() {
+let nextBefore = null;
+async function loadStories({ append = false } = {}) {
   const list = $('#story-list');
+  const more = $('#load-more');
+  more.disabled = true;
   try {
-    const res = await fetch('/api/stories');
+    const qs = append && nextBefore ? `?before=${encodeURIComponent(nextBefore)}` : '';
+    const res = await fetch('/api/stories' + qs);
     if (!res.ok) throw new Error();
-    const { stories } = await res.json();
-    list.replaceChildren();
-    if (!stories.length) {
+    const data = await res.json();
+    nextBefore = data.nextBefore;
+    if (!append) list.replaceChildren();
+    if (!append && !data.stories.length) {
       list.append(el('div', { className: 'empty' }, el('p', { className: 'muted', textContent: 'The archive opens with the first story. It could be yours.' }), el('a', { className: 'btn btn-ghost', href: '#share', textContent: 'Share your story' })));
-      return;
     }
-    stories.forEach((s) => list.append(renderStory(s)));
+    data.stories.forEach((s) => list.append(renderStory(s)));
+    more.hidden = !nextBefore;
   } catch {
-    list.replaceChildren(el('p', { className: 'error', textContent: 'Stories could not be loaded. Please refresh the page.' }));
+    if (!append) list.replaceChildren(el('p', { className: 'error', textContent: 'Stories could not be loaded. Please refresh the page.' }));
+    else $('#load-more').textContent = 'Could not load more. Try again';
+  } finally {
+    list.setAttribute('aria-busy', 'false');
+    more.disabled = false;
   }
 }
 
@@ -211,6 +220,10 @@ function setupForm() {
         return;
       }
       form.hidden = true;
+      if (out.withdrawUrl) {
+        $('#withdraw-url').value = out.withdrawUrl.startsWith('/') ? location.origin + out.withdrawUrl : out.withdrawUrl;
+        $('#withdraw-box').hidden = false;
+      }
       $('#thanks').hidden = false;
       $('#thanks').focus();
     } catch {
@@ -221,7 +234,15 @@ function setupForm() {
     }
   });
 
+  $('#copy-link').addEventListener('click', async () => {
+    const input = $('#withdraw-url');
+    try { await navigator.clipboard.writeText(input.value); } catch { input.select(); document.execCommand('copy'); }
+    $('#copy-link').textContent = 'Copied';
+    setTimeout(() => ($('#copy-link').textContent = 'Copy'), 2000);
+  });
+
   $('#another').addEventListener('click', () => {
+    $('#withdraw-box').hidden = true;
     form.reset();
     $('#rec-clear').click();
     $('#body-count').textContent = '0';
@@ -233,5 +254,6 @@ function setupForm() {
 
 loadConfig();
 loadStories();
+$('#load-more').addEventListener('click', () => loadStories({ append: true }));
 setupRecorder();
 setupForm();
