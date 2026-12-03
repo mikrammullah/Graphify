@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Moderation desk</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Inter:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="admin">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/">Moderation desk</a>
+      <button type="button" class="link-btn" id="logout" hidden>Sign out</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <form id="login" class="login">
+      <h1 class="section-title">Sign in</h1>
+      <div class="field">
+        <label for="token">Admin token</label>
+        <input id="token" type="password" autocomplete="current-password" required />
+        <p class="error" id="login-err" role="alert"></p>
+      </div>
+      <button class="btn btn-primary" type="submit">Open desk</button>
+    </form>
+
+    <section id="desk" hidden aria-labelledby="desk-title">
+      <h1 id="desk-title" class="section-title">Stories</h1>
+      <div class="tabs" role="tablist" aria-label="Filter by status">
+        <button class="btn btn-ghost" role="tab" data-status="pending" aria-selected="true">Pending</button>
+        <button class="btn btn-ghost" role="tab" data-status="approved" aria-selected="false">Published</button>
+        <button class="btn btn-ghost" role="tab" data-status="rejected" aria-selected="false">Rejected</button>
+      </div>
+      <div id="queue" aria-live="polite"></div>
+    </section>
+  </main>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
