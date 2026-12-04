@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Moderation desk</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="admin">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/">Moderation desk</a>
+      <div class="footer-links"><span id="who" class="muted"></span><button type="button" class="link-btn" id="logout" hidden>Sign out</button></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <form id="login" class="login" hidden>
+      <h1 class="section-title">Sign in</h1>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <p class="error" id="login-err" role="alert"></p>
+      </div>
+      <button class="btn btn-primary" type="submit" id="login-btn">Sign in</button>
+    </form>
+
+    <section id="desk" hidden aria-labelledby="desk-title">
+      <div id="urgent" class="urgent" role="alert" hidden></div>
+      <p id="no-alerts" class="notice" hidden></p>
+      <h1 id="desk-title" class="section-title">Stories</h1>
+      <div class="tabs" role="tablist" aria-label="Filter">
+        <button class="btn btn-ghost" role="tab" data-status="pending" aria-selected="true">Pending</button>
+        <button class="btn btn-ghost" role="tab" data-status="approved" aria-selected="false">Published</button>
+        <button class="btn btn-ghost" role="tab" data-status="rejected" aria-selected="false">Rejected</button>
+        <button class="btn btn-ghost" role="tab" data-status="removals" aria-selected="false">Removals</button>
+        <button class="btn btn-ghost" role="tab" data-status="removals-done" aria-selected="false">Completed removals</button>
+        <button class="btn btn-ghost" role="tab" data-status="audit" aria-selected="false">Activity</button>
+      </div>
+      <div id="queue" aria-live="polite"></div>
+    </section>
+  </main>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>

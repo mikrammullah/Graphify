@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <title>Privacy Notice</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner"><a class="wordmark" href="/" data-cfg="brandName">Maison Atelier</a><nav aria-label="Primary"><ul class="nav"><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Story Terms</a></li><li><a class="nav-cta" href="/#stories">Stories</a></li></ul></nav></div>
+  </header>
+  <main class="wrap page legal">
+    <h1>Privacy Notice</h1>
+    <p class="muted">Effective <span data-cfg="effectiveDate"></span></p>
+
+    <h2 id="who">1. Who is responsible for your data</h2>
+    <p><span data-cfg="legalName"></span>, <span data-cfg="legalAddress"></span> ("we", "us"), trading as <span data-cfg="brandName"></span>, is the controller of the personal data described here. Questions or requests: <a data-cfg-mail="privacyEmail"></a>.</p>
+
+    <h2 id="what">2. What we collect, why, and on what legal basis</h2>
+    <table class="legal-table">
+      <thead><tr><th scope="col">Data</th><th scope="col">Why</th><th scope="col">Legal basis (UK/EU GDPR)</th></tr></thead>
+      <tbody>
+        <tr><td>Username, story title and text, voice recording (if you make one)</td><td>To review your story and publish it on this website</td><td>Your consent, Art. 6(1)(a). Where your story reveals sensitive information (for example health, religion, ethnicity or sexuality), your explicit consent, Art. 9(2)(a)</td></tr>
+        <tr><td>Your choice about social media sharing</td><td>To share your story on our social media accounts, only if you ticked the optional box</td><td>Your separate consent, Art. 6(1)(a)</td></tr>
+        <tr><td>Date and time of submission, the consent wording you agreed to and its version</td><td>To prove what you agreed to, as the law requires</td><td>Legitimate interests, Art. 6(1)(f): showing that you consented and defending legal claims</td></tr>
+        <tr><td>Record that a story was submitted, approved, declined or withdrawn (username and date only, no story content)</td><td>To show we handled your story and requests correctly</td><td>Legitimate interests, Art. 6(1)(f)</td></tr>
+        <tr><td>Your IP address, held in our application's memory only, for up to one hour, never written to our database or application logs. Our hosting provider keeps network logs for security for <span data-cfg="hostingLogRetention"></span>.</td><td>To stop spam and abuse of the submission form</td><td>Legitimate interests, Art. 6(1)(f)</td></tr>
+        <tr><td>Your email address and message, only if you send us a removal request without your private link</td><td>To find your story, confirm it is yours, and reply</td><td>Legal obligation, Art. 6(1)(c), to handle your erasure request (Art. 17)</td></tr>
+      </tbody>
+    </table>
+    <p>We do not ask for your real name, email or location to submit a story. Your username is public, so do not use your real name unless you want it shown. Your voice can identify you. Only record if you are comfortable with that. We never use recordings to recognise or identify people by their voice.</p>
+    <p>Please don't include anyone else's personal details, such as their full name, health or contact details, unless they have agreed.</p>
+    <p><strong>If a published story mentions you,</strong> we are responsible for that information too. We ask authors not to include other people's details, and moderators remove stories that do. To ask us to remove a story or detail about you, email <a data-cfg-mail="privacyEmail"></a>.</p>
+
+    <h2 id="who-sees">3. Who sees your data</h2>
+    <ul>
+      <li><strong>Before review:</strong> only our moderators.</li>
+      <li><strong>After approval:</strong> anyone who visits this website. If you agreed to social media sharing, also followers of our accounts on <span data-cfg="socialChannels"></span>.</li>
+      <li><strong>Service providers acting for us:</strong> our hosting and storage provider, <span data-cfg="hostingProvider"></span>, which stores the data in <span data-cfg="hostingRegion"></span>. If we use Slack or Discord alerts, they receive only your username and the fact that a story is waiting.</li>
+    </ul>
+    <p>We never sell your data and don't use it for advertising or to train AI models.</p>
+    <p><strong>International transfers:</strong> <span data-cfg="internationalTransfers"></span> Ask us for a copy of the safeguards. When we post on <span data-cfg="socialChannels"></span>, the platform operator is a separate controller under its own privacy policy, and a joint controller with us for page statistics.</p>
+
+    <h2 id="retention">4. How long we keep it</h2>
+    <table class="legal-table">
+      <thead><tr><th scope="col">What</th><th scope="col">How long</th></tr></thead>
+      <tbody>
+        <tr><td>Stories waiting for review</td><td>Until reviewed</td></tr>
+        <tr><td>Stories we decline</td><td>Deleted automatically <span data-cfg="rejectedRetentionDays"></span> days after the decision</td></tr>
+        <tr><td>Published stories</td><td>Until you withdraw them or we close the archive. We review the archive every <span data-cfg="archiveReviewYears"></span> years.</td></tr>
+        <tr><td>Removal requests (your email and message)</td><td>Deleted automatically <span data-cfg="removalRetentionDays"></span> days after we complete the request</td></tr>
+        <tr><td>Record that a story was submitted, approved or withdrawn (username and date only, no story content)</td><td><span data-cfg="auditRetentionDays"></span> days, to show we handled requests correctly</td></tr>
+        <tr><td>Backups</td><td>Overwritten after at most <span data-cfg="backupRetentionDays"></span> days</td></tr>
+      </tbody>
+    </table>
+    <p>If we posted your story on social media, we remove those posts when you withdraw. Copies others have already made, such as screenshots or reposts, are outside our control.</p>
+
+    <h2 id="rights">5. Your rights</h2>
+    <ul>
+      <li><strong>Withdraw consent and erase your story, at any time.</strong> Use the private link shown after you submitted. It removes your story and recording from this site immediately. Lost the link? Use the <a href="/withdraw">removal request form</a>, and we will act within <span data-cfg="slaHours"></span> hours and at the latest within one month. Withdrawing doesn't affect publication that already happened before you withdrew.</li>
+      <li>Access a copy of your data, correct it, restrict or object to its use, and receive it in a portable format. Email <a data-cfg-mail="privacyEmail"></a>.</li>
+      <li>Complain to a data protection authority. In our case that is <span data-cfg="supervisoryAuthority"></span>, or the authority where you live. We would appreciate the chance to resolve it first.</li>
+    </ul>
+    <p><strong>Your right to object.</strong> Where we rely on legitimate interests (spam protection and our records), you can object at any time by emailing <a data-cfg-mail="privacyEmail"></a>.</p>
+    <p>We don't make automated decisions about you. Every story is reviewed by a person.</p>
+
+    <h2 id="children">6. Age</h2>
+    <p>You must be <span data-cfg="minAge"></span> or older to submit a story. If we learn a story came from someone younger, we delete it. We don't knowingly collect information from children under 13.</p>
+
+    <h2 id="cookies">7. Cookies and tracking</h2>
+    <p>Visitors get no cookies. We use no analytics, advertising or tracking tools, and our fonts are served from our own server. Moderators who sign in get one strictly necessary session cookie.</p>
+
+    <h2 id="security">8. Security</h2>
+    <p>The site is served only over HTTPS. Moderator passwords are stored only as secure hashes, and stories waiting for review can't be reached publicly. Your private withdraw link is stored only in hashed form, so even we can't recover it.</p>
+
+    <h2 id="california">9. California residents</h2>
+    <p>We collect identifiers (your username), audio information (voice recordings) and the content of your story, which may include sensitive personal information you choose to share. We use them only to review and publish your story and to handle requests, and keep them as set out in section 4. We do not sell or share personal information, or use sensitive personal information to infer characteristics about you. You can ask to know, delete or correct your information by emailing <a data-cfg-mail="privacyEmail"></a> or using the <a href="/withdraw">removal request form</a>. We won't treat you differently for doing so.</p>
+
+    <h2 id="changes">10. Changes</h2>
+    <p>If we change how we use stories that are already published, we will ask for consent again rather than rely on this notice.</p>
+  </main>
+  <footer class="site-footer"><div class="wrap footer-inner"><span data-cfg="brandName"></span><span class="footer-links"><a href="/privacy">Privacy</a><a href="/terms">Story Terms</a><a href="/withdraw">Withdraw a story</a></span></div></footer>
+  <script type="module" src="/brand.js"></script>
+</body>
+</html>

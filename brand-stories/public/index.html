@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Maison Atelier — The First Collection</title>
+  <meta name="description" content="A house built on the stories of the people who wear it. Share yours." />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="wordmark" href="/" data-brand>Maison Atelier</a>
+      <nav aria-label="Primary">
+        <ul class="nav">
+          <li><a href="#house">The House</a></li>
+          <li><a href="#collection">Collection</a></li>
+          <li><a href="#stories">Stories</a></li>
+          <li><a class="nav-cta" href="#share">Share yours</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Editorial hero: tagline left, headline right, full-width image below -->
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <p class="eyebrow">Collection 01 · Winter 2026</p>
+      <div class="hero-copy">
+        <h1 id="hero-title">Clothing that carries <em>a life</em>, not a logo.</h1>
+        <p class="lede">Cut slowly, made in small runs, and finished with the stories of the people who wear it. Our first collection opens with yours.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#collection">Discover the collection</a>
+          <a class="btn btn-ghost" href="#share">Tell your story</a>
+        </div>
+      </div>
+      <figure class="hero-image" role="img" aria-label="Campaign image placeholder — replace with your campaign photography">
+        <span class="monogram" aria-hidden="true">MA</span>
+        <figcaption>Replace with campaign photography</figcaption>
+      </figure>
+    </section>
+
+    <section id="house" class="house wrap" aria-labelledby="house-title">
+      <h2 id="house-title" class="section-title">The House</h2>
+      <div class="house-grid">
+        <p class="house-quote">“Every garment ends up somewhere we will never see. We wanted to hear where.”</p>
+        <div class="house-body">
+          <p>We make a short list of things, in natural fibres, from workshops we visit ourselves. Nothing is reissued for the sake of a season.</p>
+          <p>Alongside the clothes we keep an open archive: the moments, people and places our pieces end up in, told by the people who lived them. Every story is read by a person before it appears here, and only with its author's permission.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="collection" class="collection wrap" aria-labelledby="collection-title">
+      <div class="section-head">
+        <h2 id="collection-title" class="section-title">Collection 01</h2>
+        <p class="muted">Launching soon. Pieces and prices are placeholders.</p>
+      </div>
+      <ul class="pieces">
+        <li class="piece"><div class="piece-img tone-1" aria-hidden="true"></div><h3>The Overcoat</h3><p class="muted">Double-faced cashmere</p></li>
+        <li class="piece"><div class="piece-img tone-2" aria-hidden="true"></div><h3>The Shirt</h3><p class="muted">Washed silk poplin</p></li>
+        <li class="piece"><div class="piece-img tone-3" aria-hidden="true"></div><h3>The Trouser</h3><p class="muted">High-twist wool</p></li>
+      </ul>
+    </section>
+
+    <section id="stories" class="stories wrap" aria-labelledby="stories-title">
+      <div class="section-head">
+        <h2 id="stories-title" class="section-title">Stories</h2>
+        <p class="muted">Read or listen. Every story here was shared, reviewed and published with its author's consent.</p>
+      </div>
+      <div id="story-list" class="story-list" aria-live="polite" aria-busy="true">
+        <p class="muted">Loading stories…</p>
+      </div>
+      <div class="more-row"><button type="button" class="btn btn-ghost" id="load-more" hidden>Load more stories</button></div>
+    </section>
+
+    <section id="share" class="share" aria-labelledby="share-title">
+      <div class="wrap share-inner">
+        <div class="share-intro">
+          <h2 id="share-title" class="section-title">Share your story</h2>
+          <p>A moment, a person, a place. Write it, record it in your own voice, or both. We read every submission and publish it only with your permission.</p>
+          <ol class="steps">
+            <li><span>1</span> You submit</li>
+            <li><span>2</span> We review it, usually within 48 hours</li>
+            <li><span>3</span> It goes live under your username</li>
+          </ol>
+        </div>
+
+        <form id="story-form" class="story-form" novalidate>
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="nickname" required maxlength="24" pattern="[A-Za-z0-9_.]{2,24}" aria-describedby="username-hint username-err" />
+            <p id="username-hint" class="hint">Shown publicly. Letters, numbers, dots or underscores.</p>
+            <p id="username-err" class="error" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="title">Title <span class="optional">(optional)</span></label>
+            <input id="title" name="title" maxlength="80" aria-describedby="title-err" />
+            <p id="title-err" class="error" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label for="body">Your story</label>
+            <textarea id="body" name="body" rows="7" maxlength="3000" aria-describedby="body-hint body-err"></textarea>
+            <p id="body-hint" class="hint"><span id="body-count">0</span> / 3000 · optional if you record your voice</p>
+            <p id="body-err" class="error" role="alert"></p>
+          </div>
+
+          <fieldset class="field recorder" id="recorder">
+            <legend>Your voice <span class="optional">(optional, up to 3 minutes)</span></legend>
+            <div class="rec-row">
+              <button type="button" class="btn btn-ghost" id="rec-btn" aria-pressed="false">Record</button>
+              <span id="rec-status" class="hint" aria-live="polite">Not recording</span>
+              <button type="button" class="link-btn" id="rec-clear" hidden>Remove recording</button>
+            </div>
+            <audio id="rec-preview" controls hidden></audio>
+            <p id="audio-err" class="error" role="alert"></p>
+          </fieldset>
+
+          <!-- Honeypot: hidden from people, filled by bots -->
+          <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+
+          <div class="field consent">
+            <label class="check">
+              <input type="checkbox" id="consent" name="consent" required aria-describedby="consent-err" />
+              <span id="consent-text">I agree that my story may be published on this website.</span>
+            </label>
+            <p id="consent-err" class="error" role="alert"></p>
+          </div>
+          <div class="field consent">
+            <label class="check">
+              <input type="checkbox" id="consentSocial" name="consentSocial" />
+              <span id="consent-social-text">Optional: my story may also be shared on social media.</span>
+            </label>
+          </div>
+
+          <p class="hint notice-at-collection">We collect your username, story and any recording to review and publish them. Read the <a href="/terms">Story Terms</a> and <a href="/privacy">Privacy Notice</a>, including your California rights.</p>
+          <p id="form-err" class="error form-error" role="alert"></p>
+          <button type="submit" class="btn btn-primary" id="submit-btn">Submit for review</button>
+        </form>
+
+        <div id="thanks" class="thanks" hidden tabindex="-1">
+          <h3>Thank you.</h3>
+          <p>Your story is with our editors. Once it has been reviewed it will appear in the archive under your username.</p>
+          <div class="withdraw-box" id="withdraw-box" hidden>
+            <p><strong>Keep this private link.</strong> It is the only way to withdraw your story yourself, before or after it is published. We can't show it again.</p>
+            <div class="copy-row">
+              <input id="withdraw-url" readonly aria-label="Your private withdraw link" />
+              <button type="button" class="btn btn-ghost" id="copy-link">Copy</button>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost" id="another">Share another</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span data-brand>Maison Atelier</span>
+      <span class="footer-links"><a href="/privacy">Privacy</a><a href="/terms">Story Terms</a><a href="/withdraw">Withdraw a story</a><a href="/admin">Moderators</a></span>
+    </div>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
