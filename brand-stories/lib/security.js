@@ -96,5 +96,15 @@ export function validateSubmission(input, { brandName = '' } = {}) {
       else audio = { buf, ext: kind.ext };
     }
   }
-  return { ok: Object.keys(errors).length === 0, errors, clean: { username, title, body, audio } };
+  return { ok: Object.keys(errors).length === 0, errors, clean: { username, title, body, audio, consentSocial: input.consentSocial === true } };
+}
+
+export function validateRemovalRequest(input) {
+  const errors = {};
+  const username = String(input.username ?? '').trim().replace(/^@/, '');
+  const email = String(input.email ?? '').trim();
+  const message = String(input.message ?? '').trim().slice(0, 1000);
+  if (!LIMITS.usernameRe.test(username)) errors.username = 'Enter the username shown on your story.';
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 200) errors.email = 'Enter an email address so we can confirm it is yours and reply.';
+  return { ok: Object.keys(errors).length === 0, errors, clean: { username, email, message } };
 }

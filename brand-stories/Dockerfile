@@ -1,4 +1,3 @@
-# Small image, no npm install needed: the app has zero dependencies.
 FROM node:22-alpine
 
 ENV NODE_ENV=production \
@@ -7,7 +6,9 @@ ENV NODE_ENV=production \
     TRUST_PROXY=1
 
 WORKDIR /app
-COPY --chown=node:node package.json server.js ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+COPY --chown=node:node server.js ./
 COPY --chown=node:node lib ./lib
 COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node public ./public

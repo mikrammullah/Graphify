@@ -5,6 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
+if (process.env.DATABASE_URL) {
+  console.error('This script backs up the SQLite setup. With Postgres + S3, use your providers\' automated backups (see README).');
+  process.exit(1);
+}
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
 const backupRoot = path.resolve(process.env.BACKUP_DIR || path.join(dataDir, '..', 'backups'));

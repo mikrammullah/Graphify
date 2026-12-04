@@ -13,7 +13,8 @@ async function loadConfig() {
     const cfg = await (await fetch('/api/config')).json();
     document.querySelectorAll('[data-brand]').forEach((n) => (n.textContent = cfg.brandName));
     document.title = `${cfg.brandName} — The First Collection`;
-    $('#consent-text').textContent = cfg.consentText;
+    $('#consent-text').textContent = cfg.consent.site;
+    $('#consent-social-text').textContent = cfg.consent.social;
   } catch {
     /* keep static fallbacks */
   }
@@ -196,6 +197,7 @@ function setupForm() {
       title: data.title?.trim(),
       body: data.body?.trim(),
       consent: $('#consent').checked,
+      consentSocial: $('#consentSocial').checked,
       website: data.website,
       audio: rec.blob ? await blobToDataUrl(rec.blob) : undefined,
     };

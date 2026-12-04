@@ -178,3 +178,30 @@ textarea { resize: vertical; min-height: 160px; }
 .audit { width: 100%; border-collapse: collapse; font-size: 14px; background: var(--paper); }
 .audit th, .audit td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .audit th { font-weight: 500; }
+
+/* Legal pages */
+.legal h2 { font-size: 24px; }
+.legal-table { width: 100%; border-collapse: collapse; font-size: 14px; margin: 12px 0 20px; background: var(--paper); }
+.legal-table th, .legal-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.legal-table th { font-weight: 500; }
+@media (max-width: 640px) { .legal-table { display: block; overflow-x: auto; } }
+.missing { background: #fbe3e3; color: var(--danger); padding: 0 4px; font-family: var(--sans); font-size: .9em; }
+
+/* Urgent removal requests */
+.urgent { background: var(--danger); color: #fff; padding: 18px 22px; margin: 0 0 28px; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.urgent strong { font-size: 17px; font-weight: 500; }
+.urgent p { margin: 4px 0 0; font-size: 14px; color: #fbe3e3; }
+.urgent .btn { border-color: #fff; color: #fff; }
+.urgent .btn:hover { background: #fff; color: var(--danger); }
+.tabs [data-status=removals].has-open { border-color: var(--danger); color: var(--danger); }
+.tabs [data-status=removals].has-open[aria-selected=true] { background: var(--danger); color: #fff; }
+.removal-card { border-left: 4px solid var(--danger); }
+.removal-card.done { border-left-color: var(--line); }
+.due { font-size: 14px; margin: 8px 0; }
+.due.overdue { color: var(--danger); font-weight: 500; }
+.matches { margin: 14px 0; padding: 12px 14px; background: var(--ivory); font-size: 14px; }
+.matches ul { margin: 8px 0 0; padding-left: 18px; }
+.matches li { margin-bottom: 6px; }
+.tag { display: inline-block; font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); margin-left: 6px; }
+.removal-card .mod-actions input { flex: 1 1 320px; max-width: none; }
+.notice-at-collection { margin-bottom: 18px; }

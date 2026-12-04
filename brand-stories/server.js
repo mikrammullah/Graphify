@@ -1,98 +1,124 @@
-// Brand launch site + consent-based, moderated story wall. No third-party dependencies.
+// Brand launch site + consent-based, moderated story wall.
 import http from 'node:http';
-import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { openDb } from './lib/db.js';
+import { openStore } from './lib/db.js';
+import { openBlobs } from './lib/blobs.js';
+import { createNotifier } from './lib/notify.js';
+import { legalConfig, REQUIRED_LEGAL, CONSENT_VERSION, consentTexts, addCalendarMonths } from './lib/legal.js';
 import {
-  LIMITS, AUDIO_MIME, validateSubmission, hashPassword, verifyPassword, verifyAgainstDummy,
+  LIMITS, AUDIO_MIME, validateSubmission, validateRemovalRequest, hashPassword, verifyPassword, verifyAgainstDummy,
   newToken, sha256, safeEqualHex, rateLimiter,
 } from './lib/security.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const HOUR = 3600_000;
+const DAY = 24 * HOUR;
 
 export function loadConfig(env = process.env) {
   const publicUrl = (env.PUBLIC_URL || '').replace(/\/+$/, '');
+  const brandName = env.BRAND_NAME || 'Maison Atelier';
+  const ssl = { off: false, require: { rejectUnauthorized: true }, 'no-verify': { rejectUnauthorized: false } }[env.DATABASE_SSL || 'off'];
+  if (ssl === undefined) throw new Error('DATABASE_SSL must be one of: off, require, no-verify.');
   const cfg = {
     port: Number(env.PORT || 3000),
     dataDir: path.resolve(env.DATA_DIR || path.join(ROOT, 'data')),
-    brandName: env.BRAND_NAME || 'Maison Atelier',
-    contactEmail: env.CONTACT_EMAIL || '',
+    brandName,
     publicUrl,
     production: env.NODE_ENV === 'production',
     trustProxy: env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true',
     sessionHours: Number(env.SESSION_HOURS || 12),
-    rejectedRetentionDays: Number(env.REJECTED_RETENTION_DAYS || 30),
     submitLimitPerHour: Number(env.SUBMIT_LIMIT_PER_HOUR || 5),
-    notifyWebhook: env.NOTIFY_WEBHOOK_URL || '',
     bootstrapAdmin: env.ADMIN_EMAIL && env.ADMIN_PASSWORD ? { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD } : null,
+    // Storage
+    databaseUrl: env.DATABASE_URL || '',
+    databaseSsl: ssl,
+    s3: {
+      bucket: env.S3_BUCKET || '',
+      region: env.S3_REGION || '',
+      endpoint: env.S3_ENDPOINT || '',
+      accessKeyId: env.S3_ACCESS_KEY_ID || '',
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY || '',
+      forcePathStyle: env.S3_FORCE_PATH_STYLE === '1' || env.S3_FORCE_PATH_STYLE === 'true',
+      prefix: env.S3_PREFIX ?? 'audio/',
+    },
+    // Alerts
+    notifyWebhook: env.NOTIFY_WEBHOOK_URL || '',
+    smtpUrl: env.SMTP_URL || '',
+    alertEmailTo: env.ALERT_EMAIL_TO || '',
+    alertEmailFrom: env.ALERT_EMAIL_FROM || '',
+    // Removal requests and retention (all shown on the privacy notice)
+    removalSlaHours: Number(env.REMOVAL_SLA_HOURS || 72),
+    reminderHours: Number(env.REMINDER_HOURS || 12),
+    reminderCheckMs: Number(env.REMINDER_CHECK_MS || 15 * 60_000),
+    rejectedRetentionDays: Number(env.REJECTED_RETENTION_DAYS || 30),
+    removalRetentionDays: Number(env.REMOVAL_RETENTION_DAYS || 90),
+    auditRetentionDays: Number(env.AUDIT_RETENTION_DAYS || 730),
+    backupRetentionDays: Number(env.BACKUP_KEEP || 14),
+    legal: legalConfig(env, brandName),
   };
-  if (cfg.production && !/^https:\/\//.test(publicUrl)) {
-    throw new Error('PUBLIC_URL must be set to your https:// address when NODE_ENV=production.');
+
+  if (cfg.production) {
+    const problems = [];
+    if (!/^https:\/\//.test(publicUrl)) problems.push('PUBLIC_URL must be your https:// address.');
+    const missing = REQUIRED_LEGAL.filter((k) => !env[k] && !(k === 'PRIVACY_EMAIL' && env.CONTACT_EMAIL));
+    if (missing.length) problems.push(`Legal details missing (shown on /privacy and /terms): ${missing.join(', ')}.`);
+    if (!cfg.notifyWebhook && !(cfg.smtpUrl && cfg.alertEmailTo))
+      problems.push('Set NOTIFY_WEBHOOK_URL and/or SMTP_URL + ALERT_EMAIL_TO, or urgent removal requests would go unnoticed.');
+    if (cfg.s3.bucket && !cfg.databaseUrl) problems.push('S3_BUCKET is set but DATABASE_URL is not: put the database somewhere durable too.');
+    if (problems.length) throw new Error(`Cannot start in production:\n - ${problems.join('\n - ')}`);
   }
   return cfg;
 }
-
-export const CONSENT_VERSION = '2026-12-v2';
-const consentText = (brand) =>
-  `I am the author of this story, I am at least 16 years old, and I give ${brand} permission to review and publish my story, ` +
-  `username and voice recording on its website and channels. I can withdraw it at any time using my private link or by contacting ${brand}.`;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
-const PAGES = { '/': 'index.html', '/admin': 'admin.html', '/privacy': 'privacy.html', '/withdraw': 'withdraw.html' };
+const PAGES = { '/': 'index.html', '/admin': 'admin.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/withdraw': 'withdraw.html' };
 const CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
 const BASE_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)' };
+const log = (msg, extra = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...extra }));
 
 class HttpError extends Error {
   constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; }
 }
 
-export function createApp(cfg = loadConfig()) {
-  const db = openDb(cfg.dataDir);
-  const audioDir = path.join(cfg.dataDir, 'audio');
-  const CONSENT_TEXT = consentText(cfg.brandName);
+const fmtDue = (iso) => new Date(iso).toUTCString().replace(/:\d\d GMT$/, ' UTC');
+function dueText(r, nowMs = Date.now()) {
+  const hoursLeft = Math.round((Date.parse(r.target_at) - nowMs) / HOUR);
+  const legalDays = Math.ceil((Date.parse(r.legal_due_at) - nowMs) / DAY);
+  const target = hoursLeft >= 0 ? `target in ${hoursLeft}h` : `OVERDUE by ${-hoursLeft}h`;
+  return `${target}; legal deadline ${fmtDue(r.legal_due_at)} (${legalDays} days)`;
+}
+
+export async function createApp(cfg = loadConfig()) {
+  const store = await openStore(cfg);
+  const blobs = await openBlobs(cfg);
+  const notifier = await createNotifier(cfg);
+  const CONSENT = consentTexts(cfg.legal);
   const cookieName = cfg.publicUrl.startsWith('https://') ? '__Host-sid' : 'sid';
   const now = () => new Date().toISOString();
+  const adminUrl = `${cfg.publicUrl}/admin`;
 
-  // ---------- prepared statements ----------
-  const q = {
-    insertStory: db.prepare(`INSERT INTO stories (id, username, title, body, audio_file, status, created_at, consent_version, consent_text, consent_at, withdraw_hash)
-      VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`),
-    getStory: db.prepare('SELECT * FROM stories WHERE id = ?'),
-    publicPage: db.prepare(`SELECT id, username, title, body, audio_file, reviewed_at FROM stories
-      WHERE status = 'approved' AND (? IS NULL OR reviewed_at < ?) ORDER BY reviewed_at DESC LIMIT ?`),
-    byStatus: db.prepare('SELECT * FROM stories WHERE status = ? ORDER BY created_at DESC LIMIT 500'),
-    counts: db.prepare('SELECT status, COUNT(*) AS n FROM stories GROUP BY status'),
-    setStatus: db.prepare('UPDATE stories SET status = ?, reviewed_at = ?, reviewed_by = ?, review_note = ? WHERE id = ?'),
-    deleteStory: db.prepare('DELETE FROM stories WHERE id = ?'),
-    audit: db.prepare('INSERT INTO audit_log (at, actor, action, story_id, username, note) VALUES (?, ?, ?, ?, ?, ?)'),
-    auditList: db.prepare('SELECT at, actor, action, story_id, username, note FROM audit_log ORDER BY id DESC LIMIT 200'),
-    adminByEmail: db.prepare('SELECT * FROM admins WHERE email = ?'),
-    adminCount: db.prepare('SELECT COUNT(*) AS n FROM admins'),
-    insertAdmin: db.prepare('INSERT INTO admins (email, password_hash, created_at) VALUES (?, ?, ?)'),
-    insertSession: db.prepare('INSERT INTO sessions (token_hash, admin_id, expires_at) VALUES (?, ?, ?)'),
-    session: db.prepare('SELECT a.id, a.email FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.token_hash = ? AND s.expires_at > ?'),
-    deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
-    purgeSessions: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
-    oldRejected: db.prepare("SELECT * FROM stories WHERE status = 'rejected' AND reviewed_at < ?"),
-  };
+  if (!cfg.databaseUrl) log('storage: SQLite file on local disk; DATA_DIR must be a persistent volume', { dataDir: cfg.dataDir });
+  if (!notifier.channels.length) log('WARNING: no alert channel configured; urgent removal requests will only show on the moderation desk');
 
-  // First-boot convenience for Docker: create the first moderator from env if none exist.
-  if (cfg.bootstrapAdmin && q.adminCount.get().n === 0) {
+  // First-boot convenience: create the first moderator from env if none exist.
+  if (cfg.bootstrapAdmin && (await store.adminCount()) === 0) {
     if (cfg.bootstrapAdmin.password.length < 12) throw new Error('ADMIN_PASSWORD must be at least 12 characters.');
-    q.insertAdmin.run(cfg.bootstrapAdmin.email.trim(), hashPassword(cfg.bootstrapAdmin.password), now());
-    console.log(JSON.stringify({ t: now(), msg: 'created first moderator account', email: cfg.bootstrapAdmin.email }));
+    await store.insertAdmin(cfg.bootstrapAdmin.email.trim(), hashPassword(cfg.bootstrapAdmin.password), now());
+    log('created first moderator account', { email: cfg.bootstrapAdmin.email });
   }
 
-  const submitLimiter = rateLimiter({ max: cfg.submitLimitPerHour, windowMs: 60 * 60 * 1000 });
-  const loginLimiter = rateLimiter({ max: 10, windowMs: 15 * 60 * 1000 });
-  const withdrawLimiter = rateLimiter({ max: 20, windowMs: 15 * 60 * 1000 });
+  const submitLimiter = rateLimiter({ max: cfg.submitLimitPerHour, windowMs: HOUR });
+  const removalLimiter = rateLimiter({ max: 3, windowMs: HOUR });
+  const loginLimiter = rateLimiter({ max: 10, windowMs: 15 * 60_000 });
+  const withdrawLimiter = rateLimiter({ max: 20, windowMs: 15 * 60_000 });
 
   // ---------- helpers ----------
   const clientIp = (req) => {
@@ -129,12 +155,12 @@ export function createApp(cfg = loadConfig()) {
   };
   const sessionCookie = (value, maxAge) =>
     `${cookieName}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${cookieName.startsWith('__Host-') ? '; Secure' : ''}`;
-  const currentAdmin = (req) => {
+  const currentAdmin = async (req) => {
     const token = getCookie(req, cookieName);
-    return token ? q.session.get(sha256(token), Date.now()) || null : null;
+    return token ? store.session(sha256(token), Date.now()) : null;
   };
-  const requireAdmin = (req) => {
-    const a = currentAdmin(req);
+  const requireAdmin = async (req) => {
+    const a = await currentAdmin(req);
     if (!a) throw new HttpError(401, 'Please sign in.');
     return a;
   };
@@ -148,52 +174,85 @@ export function createApp(cfg = loadConfig()) {
   const publicView = (s) => ({ id: s.id, username: s.username, title: s.title, body: s.body, hasAudio: Boolean(s.audio_file), publishedAt: s.reviewed_at });
   const adminView = (s) => ({
     ...publicView(s), status: s.status, createdAt: s.created_at, reviewedBy: s.reviewed_by, reviewNote: s.review_note,
-    consent: { version: s.consent_version, text: s.consent_text, at: s.consent_at },
+    consent: { version: s.consent_version, text: s.consent_text, at: s.consent_at, social: s.consent_social, socialText: s.consent_social_text },
   });
-  const removeStory = async (s, actor, action, note = '') => {
-    if (s.audio_file) await fsp.rm(path.join(audioDir, s.audio_file), { force: true });
-    q.deleteStory.run(s.id);
-    q.audit.run(now(), actor, action, s.id, s.username, note);
-  };
-  const notify = (text) => {
-    if (!cfg.notifyWebhook) return;
-    // Works with Slack ("text") and Discord ("content") incoming webhooks. Never includes story content.
-    fetch(cfg.notifyWebhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, content: text }), signal: AbortSignal.timeout(5000) })
-      .catch((e) => console.error(JSON.stringify({ t: now(), msg: 'notify failed', err: e.message })));
-  };
+  const removalView = (r) => ({
+    id: r.id, kind: r.kind, username: r.username, contactEmail: r.contact_email, message: r.message, storyId: r.story_id,
+    createdAt: r.created_at, targetAt: r.target_at, legalDueAt: r.legal_due_at, status: r.status,
+    resolvedAt: r.resolved_at, resolvedBy: r.resolved_by, resolutionNote: r.resolution_note,
+    overdue: r.status === 'open' && Date.parse(r.target_at) < Date.now(),
+  });
 
+  async function removeStory(s, actor, action, note = '') {
+    if (s.audio_file) await blobs.delete(s.audio_file);
+    const deleted = await store.deleteStory(s.id);
+    if (deleted) await store.audit({ at: now(), actor, action, story_id: s.id, username: s.username, note });
+    return deleted;
+  }
+
+  // ---------- removal requests & urgent reminders ----------
+  async function openRemoval({ kind, username, contactEmail = '', message = '', storyId = null }) {
+    const created = new Date();
+    const r = {
+      id: crypto.randomUUID(), kind, username, contact_email: contactEmail, message, story_id: storyId,
+      created_at: created.toISOString(),
+      target_at: new Date(created.getTime() + cfg.removalSlaHours * HOUR).toISOString(),
+      legal_due_at: addCalendarMonths(created, 1).toISOString(),
+    };
+    await store.insertRemoval(r);
+    await store.audit({ at: r.created_at, actor: kind === 'lost_link' ? 'requester' : 'system', action: `removal request (${kind})`, story_id: storyId, username });
+    await remind(r, true);
+    return r;
+  }
+
+  async function remind(r, isNew = false) {
+    // Claim first so several server instances never send the same reminder twice.
+    const claimed = await store.claimReminder(r.id, now(), new Date(Date.now() - cfg.reminderHours * HOUR + 60_000).toISOString());
+    if (!claimed) return false;
+    const what = r.kind === 'social_takedown'
+      ? `@${r.username} withdrew a story they had allowed on social media. Delete any posts of it on ${cfg.legal.socialChannels}.`
+      : `Removal request for @${r.username} (lost withdraw link). Verify it's theirs, delete it, reply to ${r.contact_email}.`;
+    const subject = isNew ? `New removal request: @${r.username}` : `Reminder: removal request for @${r.username} still open`;
+    await notifier.send({ urgent: true, subject, text: `${what}\n${dueText(r)}\nOpen the desk: ${adminUrl}` });
+    return true;
+  }
+
+  async function maintenance() {
+    const nowMs = Date.now();
+    for (const r of await store.listRemovals('open')) await remind(r);
+    for (const s of await store.oldRejected(new Date(nowMs - cfg.rejectedRetentionDays * DAY).toISOString()))
+      await removeStory(s, 'system', 'purged', `declined > ${cfg.rejectedRetentionDays} days`);
+    await store.purgeResolvedRemovals(new Date(nowMs - cfg.removalRetentionDays * DAY).toISOString());
+    await store.purgeAudit(new Date(nowMs - cfg.auditRetentionDays * DAY).toISOString());
+    await store.purgeSessions(nowMs);
+  }
+  const runMaintenance = () => maintenance().catch((e) => log('maintenance failed', { err: e.message }));
+  const timer = setInterval(runMaintenance, cfg.reminderCheckMs);
+  timer.unref();
+  runMaintenance();
+
+  // ---------- audio ----------
   async function serveAudio(req, res, s) {
-    const file = path.join(audioDir, s.audio_file);
-    const { size } = await fsp.stat(file);
-    const type = AUDIO_MIME[path.extname(file).slice(1)] || 'application/octet-stream';
-    const headers = { ...BASE_HEADERS, 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': s.status === 'approved' ? 'public, max-age=3600' : 'no-store' };
+    const size = s.audio_size ?? (await blobs.size(s.audio_file));
+    const type = AUDIO_MIME[path.extname(s.audio_file).slice(1)] || 'application/octet-stream';
+    const headers = { ...BASE_HEADERS, 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': s.status === 'approved' ? 'public, max-age=3600' : 'private, no-store' };
     // Safari/iOS will not play audio unless the server honours Range requests.
+    let range = null;
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     if (m && (m[1] || m[2])) {
-      let start = m[1] ? Number(m[1]) : size - Number(m[2]);
-      let end = m[1] && m[2] ? Number(m[2]) : size - 1;
-      start = Math.max(0, start);
-      end = Math.min(end, size - 1);
+      const start = Math.max(0, m[1] ? Number(m[1]) : size - Number(m[2]));
+      const end = Math.min(m[1] && m[2] ? Number(m[2]) : size - 1, size - 1);
       if (start > end) {
         res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` });
         return res.end();
       }
-      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Content-Length': end - start + 1 });
-      return fs.createReadStream(file, { start, end }).pipe(res);
+      range = { start, end };
     }
-    res.writeHead(200, { ...headers, 'Content-Length': size });
-    fs.createReadStream(file).pipe(res);
+    const body = await blobs.stream(s.audio_file, range);
+    if (range) res.writeHead(206, { ...headers, 'Content-Range': `bytes ${range.start}-${range.end}/${size}`, 'Content-Length': range.end - range.start + 1 });
+    else res.writeHead(200, { ...headers, 'Content-Length': size });
+    await pipeline(body, res).catch(() => res.destroy());
   }
-
-  // Rejected stories are deleted after the retention period promised in the privacy notice.
-  async function purgeRejected() {
-    const cutoff = new Date(Date.now() - cfg.rejectedRetentionDays * 86_400_000).toISOString();
-    for (const s of q.oldRejected.all(cutoff)) await removeStory(s, 'system', 'purged', `rejected > ${cfg.rejectedRetentionDays} days`);
-    q.purgeSessions.run(Date.now());
-  }
-  const purgeTimer = setInterval(() => purgeRejected().catch((e) => console.error(JSON.stringify({ t: now(), msg: 'purge failed', err: e.message }))), 6 * 3600_000);
-  purgeTimer.unref();
-  purgeRejected().catch(() => {});
 
   // ---------- API ----------
   async function api(req, res, url) {
@@ -202,13 +261,27 @@ export function createApp(cfg = loadConfig()) {
     if (req.method === 'POST') checkOrigin(req);
 
     if (req.method === 'GET' && pathname === '/api/config') {
-      return send(res, 200, { brandName: cfg.brandName, contactEmail: cfg.contactEmail, consentText: CONSENT_TEXT, consentVersion: CONSENT_VERSION, limits: { bodyMin: LIMITS.bodyMin, bodyMax: LIMITS.bodyMax, titleMax: LIMITS.titleMax } });
+      return send(res, 200, {
+        brandName: cfg.brandName,
+        contactEmail: cfg.legal.contactEmail,
+        consent: { version: CONSENT_VERSION, site: CONSENT.site, social: CONSENT.social },
+        limits: { bodyMin: LIMITS.bodyMin, bodyMax: LIMITS.bodyMax, titleMax: LIMITS.titleMax },
+        legal: {
+          ...cfg.legal,
+          slaHours: cfg.removalSlaHours,
+          rejectedRetentionDays: cfg.rejectedRetentionDays,
+          removalRetentionDays: cfg.removalRetentionDays,
+          auditRetentionDays: cfg.auditRetentionDays,
+          backupRetentionDays: cfg.backupRetentionDays,
+        },
+      }, { 'Cache-Control': 'no-cache' });
     }
 
     if (req.method === 'GET' && pathname === '/api/stories') {
       const limit = Math.min(Math.max(Number(url.searchParams.get('limit')) || 24, 1), 60);
       const before = url.searchParams.get('before') || null;
-      const rows = q.publicPage.all(before, before, limit + 1);
+      if (before && Number.isNaN(Date.parse(before))) throw new HttpError(400, 'Invalid cursor.');
+      const rows = await store.publicPage(before, limit + 1);
       const page = rows.slice(0, limit);
       return send(res, 200, { stories: page.map(publicView), nextBefore: rows.length > limit ? page[page.length - 1].reviewed_at : null }, { 'Cache-Control': 'no-cache' });
     }
@@ -225,34 +298,51 @@ export function createApp(cfg = loadConfig()) {
       let audioFile = null;
       if (clean.audio) {
         audioFile = `${id}.${clean.audio.ext}`;
-        await fsp.writeFile(path.join(audioDir, audioFile), clean.audio.buf, { mode: 0o640 });
+        await blobs.put(audioFile, clean.audio.buf, AUDIO_MIME[clean.audio.ext]);
       }
       const ts = now();
       try {
-        q.insertStory.run(id, clean.username, clean.title, clean.body, audioFile, ts, CONSENT_VERSION, CONSENT_TEXT, ts, sha256(withdrawToken));
+        await store.insertStory({
+          id, username: clean.username, title: clean.title, body: clean.body, audio_file: audioFile, audio_size: clean.audio?.buf.length ?? null,
+          created_at: ts, consent_version: CONSENT_VERSION, consent_text: CONSENT.site, consent_at: ts,
+          consent_social: clean.consentSocial, consent_social_text: clean.consentSocial ? CONSENT.social : '',
+          withdraw_hash: sha256(withdrawToken),
+        });
       } catch (e) {
-        if (audioFile) await fsp.rm(path.join(audioDir, audioFile), { force: true });
+        if (audioFile) await blobs.delete(audioFile).catch(() => {});
         throw e;
       }
-      notify(`New story from @${clean.username} is waiting for review: ${cfg.publicUrl || ''}/admin`);
+      notifier.send({ subject: `New story from @${clean.username} is waiting for review`, text: `Open the desk: ${adminUrl}` });
       // The token goes in the URL fragment, which browsers never send to servers, so it stays out of logs.
-      return send(res, 201, { ok: true, id, withdrawUrl: `${cfg.publicUrl}/withdraw#${id}.${withdrawToken}` });
+      return send(res, 201, { ok: true, id, withdrawUrl: `${cfg.publicUrl}/withdraw#${id}.${withdrawToken}`, slaHours: cfg.removalSlaHours });
     }
 
     const withdraw = /^\/api\/stories\/([0-9a-f-]{36})\/withdraw$/.exec(pathname);
     if (req.method === 'POST' && withdraw) {
       if (withdrawLimiter(ip)) throw new HttpError(429, 'Too many attempts. Please try again later.');
       const { token } = await readJson(req);
-      const s = q.getStory.get(withdraw[1]);
+      const s = await store.getStory(withdraw[1]);
       if (!s || !token || !safeEqualHex(sha256(String(token)), s.withdraw_hash)) throw new HttpError(404, 'This link is not valid, or the story has already been removed.');
       await removeStory(s, `author:@${s.username}`, 'withdrawn');
+      // The site copy is gone. Copies on social media need a person to delete them.
+      if (s.status === 'approved' && s.consent_social) await openRemoval({ kind: 'social_takedown', username: s.username, storyId: s.id });
       return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'POST' && pathname === '/api/removal-requests') {
+      if (removalLimiter(ip)) throw new HttpError(429, 'Too many requests from your connection. Please email us instead.');
+      const input = await readJson(req);
+      if (input.website) return send(res, 201, { ok: true });
+      const { ok, errors, clean } = validateRemovalRequest(input);
+      if (!ok) throw new HttpError(422, 'Please fix the highlighted fields.', { fields: errors });
+      const r = await openRemoval({ kind: 'lost_link', username: clean.username, contactEmail: clean.email, message: clean.message });
+      return send(res, 201, { ok: true, slaHours: cfg.removalSlaHours, legalDueAt: r.legal_due_at });
     }
 
     const audio = /^\/api\/stories\/([0-9a-f-]{36})\/audio$/.exec(pathname);
     if (req.method === 'GET' && audio) {
-      const s = q.getStory.get(audio[1]);
-      if (!s || !s.audio_file || (s.status !== 'approved' && !currentAdmin(req))) throw new HttpError(404, 'Not found');
+      const s = await store.getStory(audio[1]);
+      if (!s || !s.audio_file || (s.status !== 'approved' && !(await currentAdmin(req)))) throw new HttpError(404, 'Not found');
       return serveAudio(req, res, s);
     }
 
@@ -260,48 +350,77 @@ export function createApp(cfg = loadConfig()) {
     if (req.method === 'POST' && pathname === '/api/admin/login') {
       if (loginLimiter(ip)) throw new HttpError(429, 'Too many sign-in attempts. Wait 15 minutes and try again.');
       const { email, password } = await readJson(req);
-      const admin = q.adminByEmail.get(String(email || '').trim());
+      const admin = await store.adminByEmail(String(email || '').trim());
       const valid = admin ? verifyPassword(String(password || ''), admin.password_hash) : verifyAgainstDummy(String(password || ''));
       if (!admin || !valid) throw new HttpError(401, 'Email or password is incorrect.');
-      q.purgeSessions.run(Date.now());
       const token = newToken();
       const maxAge = cfg.sessionHours * 3600;
-      q.insertSession.run(sha256(token), admin.id, Date.now() + maxAge * 1000);
-      q.audit.run(now(), admin.email, 'login', null, null, '');
+      await store.insertSession(sha256(token), admin.id, Date.now() + maxAge * 1000);
+      await store.audit({ at: now(), actor: admin.email, action: 'login' });
       return send(res, 200, { ok: true, email: admin.email }, { 'Set-Cookie': sessionCookie(token, maxAge) });
     }
     if (req.method === 'POST' && pathname === '/api/admin/logout') {
       const token = getCookie(req, cookieName);
-      if (token) q.deleteSession.run(sha256(token));
+      if (token) await store.deleteSession(sha256(token));
       return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', 0) });
     }
 
     if (pathname.startsWith('/api/admin/')) {
-      const admin = requireAdmin(req);
+      const admin = await requireAdmin(req);
 
       if (req.method === 'GET' && pathname === '/api/admin/me') return send(res, 200, { email: admin.email });
+
+      // Everything the desk needs for its counts and the urgent banner, in one call.
+      if (req.method === 'GET' && pathname === '/api/admin/summary') {
+        const counts = { pending: 0, approved: 0, rejected: 0 };
+        for (const r of await store.counts()) counts[r.status] = Number(r.n);
+        const open = (await store.listRemovals('open')).map(removalView);
+        return send(res, 200, {
+          counts,
+          removals: { open: open.length, overdue: open.filter((r) => r.overdue).length, nextTargetAt: open.map((r) => r.targetAt).sort()[0] || null, nextLegalDueAt: open.map((r) => r.legalDueAt).sort()[0] || null },
+          alertChannels: notifier.channels,
+        });
+      }
 
       if (req.method === 'GET' && pathname === '/api/admin/stories') {
         const status = url.searchParams.get('status') || 'pending';
         if (!['pending', 'approved', 'rejected'].includes(status)) throw new HttpError(400, 'Unknown status.');
-        const counts = { pending: 0, approved: 0, rejected: 0 };
-        for (const r of q.counts.all()) counts[r.status] = r.n;
-        return send(res, 200, { stories: q.byStatus.all(status).map(adminView), counts });
+        return send(res, 200, { stories: (await store.byStatus(status)).map(adminView) });
       }
 
-      if (req.method === 'GET' && pathname === '/api/admin/audit') return send(res, 200, { entries: q.auditList.all() });
+      if (req.method === 'GET' && pathname === '/api/admin/removals') {
+        const status = url.searchParams.get('status') === 'done' ? 'done' : 'open';
+        const list = await store.listRemovals(status);
+        // Attach the stories currently matching each username, so the moderator can act in one place.
+        const withMatches = await Promise.all(list.map(async (r) => ({ ...removalView(r), matches: (await store.byUsername(r.username)).map(adminView) })));
+        return send(res, 200, { removals: status === 'done' ? withMatches.reverse() : withMatches });
+      }
+
+      const resolve = /^\/api\/admin\/removals\/([0-9a-f-]{36})\/resolve$/.exec(pathname);
+      if (req.method === 'POST' && resolve) {
+        const r = await store.getRemoval(resolve[1]);
+        if (!r) throw new HttpError(404, 'Request not found.');
+        if (r.status !== 'open') throw new HttpError(409, 'This request is already completed.');
+        const note = String((await readJson(req)).note || '').trim().slice(0, 300);
+        if (!note) throw new HttpError(422, 'Add a short note on what you did (for the record).', { fields: { note: 'Required' } });
+        await store.resolveRemoval(r.id, now(), admin.email, note);
+        await store.audit({ at: now(), actor: admin.email, action: `removal completed (${r.kind})`, story_id: r.story_id, username: r.username, note });
+        return send(res, 200, { ok: true });
+      }
+
+      if (req.method === 'GET' && pathname === '/api/admin/audit') return send(res, 200, { entries: await store.auditList(200) });
 
       const m = /^\/api\/admin\/stories\/([0-9a-f-]{36})\/(approve|reject|delete)$/.exec(pathname);
       if (req.method === 'POST' && m) {
-        const s = q.getStory.get(m[1]);
+        const s = await store.getStory(m[1]);
         if (!s) throw new HttpError(404, 'This story no longer exists. It may have been withdrawn by its author.');
         const note = String((await readJson(req)).note || '').slice(0, 300);
         if (m[2] === 'delete') await removeStory(s, admin.email, 'deleted', note);
         else {
           const status = m[2] === 'approve' ? 'approved' : 'rejected';
-          const action = m[2] === 'approve' ? 'approved' : s.status === 'approved' ? 'unpublished' : 'rejected';
-          q.setStatus.run(status, now(), admin.email, note, s.id);
-          q.audit.run(now(), admin.email, action, s.id, s.username, note);
+          const action = m[2] === 'approve' ? 'approved' : s.status === 'approved' ? 'unpublished' : 'declined';
+          await store.setStatus(s.id, status, now(), admin.email, note);
+          await store.audit({ at: now(), actor: admin.email, action, story_id: s.id, username: s.username, note });
         }
         return send(res, 200, { ok: true });
       }
@@ -333,34 +452,33 @@ export function createApp(cfg = loadConfig()) {
     });
     try {
       if (url.pathname === '/healthz') {
-        db.prepare('SELECT 1').get();
-        return send(res, 200, { ok: true });
+        await store.ping();
+        return send(res, 200, { ok: true, db: store.kind, files: blobs.kind });
       }
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
       return await serveStatic(req, res, url.pathname);
     } catch (err) {
-      if (!err.status) console.error(JSON.stringify({ t: now(), msg: 'unhandled error', path: url.pathname, err: err.stack }));
-      if (!res.headersSent) send(res, err.status || 500, { error: err.status ? err.message : 'Something went wrong on our side. Please try again.', ...(err.extra || {}) });
+      if (!err.status) log('unhandled error', { path: url.pathname, err: err.stack });
+      if (!res.headersSent) send(res, err.status || (url.pathname === '/healthz' ? 503 : 500), { error: err.status ? err.message : 'Something went wrong on our side. Please try again.', ...(err.extra || {}) });
       else res.destroy();
     }
   });
   server.requestTimeout = 60_000; // slow mobile uploads of a 3-minute recording
   server.headersTimeout = 15_000;
   server.keepAliveTimeout = 65_000;
-  server.on('close', () => { clearInterval(purgeTimer); db.close(); });
+  server.maintenance = maintenance;
+  server.on('close', () => { clearInterval(timer); store.close().catch(() => {}); });
   return server;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   let cfg;
   try { cfg = loadConfig(); } catch (e) { console.error(e.message); process.exit(1); }
-  const server = createApp(cfg);
-  server.listen(cfg.port, () => {
-    console.log(JSON.stringify({ t: new Date().toISOString(), msg: `${cfg.brandName} listening`, port: cfg.port, dataDir: cfg.dataDir }));
-  });
+  const server = await createApp(cfg);
+  server.listen(cfg.port, () => log(`${cfg.brandName} listening`, { port: cfg.port }));
   const shutdown = (sig) => {
-    console.log(JSON.stringify({ t: new Date().toISOString(), msg: `${sig} received, shutting down` }));
+    log(`${sig} received, shutting down`);
     server.close(() => process.exit(0));
     server.closeIdleConnections?.();
     setTimeout(() => process.exit(1), 10_000).unref();
