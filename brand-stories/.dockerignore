@@ -1,6 +1,7 @@
 data
 backups
-node_modules
+**/node_modules
+admin-ui/dist
 test
 .env
 *.md

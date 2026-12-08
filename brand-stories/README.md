@@ -118,6 +118,21 @@ git pull && docker compose up -d --build
 docker compose exec -T -u root app node --disable-warning=ExperimentalWarning scripts/backup.js
 ```
 
+## The moderation desk (`/admin`)
+The desk is a small React app in `admin-ui/` (React, TanStack Router and Query, Tailwind with shadcn/ui components, adapted from [full-stack-fastapi-template](https://github.com/fastapi/full-stack-fastapi-template)). The public pages are plain HTML and don't use it.
+
+- **Docker builds it for you.** `docker compose up -d --build` and the `Dockerfile` compile it in a separate stage. Only the finished files ship.
+- **Without Docker**, build it once before starting, and again after any change in `admin-ui/`:
+  ```bash
+  npm run build
+  ```
+  If you forget, `/admin` shows a message telling you to.
+- **To work on it with live reload**, run `npm start` (without `PUBLIC_URL` set), and in a second terminal:
+  ```bash
+  npm run dev:admin
+  ```
+  Then open `http://localhost:5173/admin/`.
+
 ## Running the tests
 ```bash
 npm install && npm test

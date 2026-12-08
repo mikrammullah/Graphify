@@ -16,6 +16,8 @@ import {
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
+// The moderation desk is a React app (admin-ui/), built with `npm run build` into admin-ui/dist.
+const ADMIN_DIST = path.join(ROOT, 'admin-ui', 'dist');
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
@@ -59,6 +61,7 @@ export function loadConfig(env = process.env) {
     removalRetentionDays: Number(env.REMOVAL_RETENTION_DAYS || 90),
     auditRetentionDays: Number(env.AUDIT_RETENTION_DAYS || 730),
     backupRetentionDays: Number(env.BACKUP_KEEP || 14),
+    adminDist: env.ADMIN_DIST_DIR || ADMIN_DIST,
     legal: legalConfig(env, brandName),
   };
 
@@ -79,8 +82,10 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
 };
-const PAGES = { '/': 'index.html', '/admin': 'admin.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/withdraw': 'withdraw.html' };
+const PAGES = { '/': 'index.html', '/privacy': 'privacy.html', '/terms': 'terms.html', '/withdraw': 'withdraw.html' };
 const CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+// The desk's dialogs add one <style> tag for scroll locking; it carries this per-request nonce. Inline styles stay blocked otherwise.
+const adminCsp = (nonce) => `${CSP}; style-src 'self' 'nonce-${nonce}'`;
 const BASE_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)' };
 const log = (msg, extra = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), msg, ...extra }));
 
@@ -428,6 +433,32 @@ export async function createApp(cfg = loadConfig()) {
     throw new HttpError(404, 'Not found');
   }
 
+  // ---------- moderation desk (React app) ----------
+  let adminHtml = null;
+  async function serveAdmin(req, res, pathname) {
+    const noindex = { 'X-Robots-Tag': 'noindex' };
+    if (pathname.startsWith('/admin/assets/')) {
+      const file = path.normalize(path.join(cfg.adminDist, pathname.slice('/admin/'.length)));
+      if (!file.startsWith(path.join(cfg.adminDist, 'assets') + path.sep)) throw new HttpError(404, 'Not found');
+      let data;
+      try { data = await fsp.readFile(file); } catch { throw new HttpError(404, 'Not found'); }
+      // File names carry a content hash, so they never change.
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Security-Policy': CSP, ...BASE_HEADERS, ...noindex });
+      return res.end(req.method === 'HEAD' ? undefined : data);
+    }
+    // Every other /admin path is a screen of the app: same page, the app routes it.
+    if (adminHtml === null || !cfg.production) {
+      try { adminHtml = await fsp.readFile(path.join(cfg.adminDist, 'index.html'), 'utf8'); } catch {
+        log('admin-ui is not built', { dir: cfg.adminDist });
+        res.writeHead(503, { 'Content-Type': MIME['.txt'], 'Cache-Control': 'no-store', ...BASE_HEADERS, ...noindex });
+        return res.end('The moderation desk is not built. Run `npm run build` in brand-stories/, then restart.');
+      }
+    }
+    const nonce = crypto.randomBytes(16).toString('base64');
+    res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-store', 'Content-Security-Policy': adminCsp(nonce), ...BASE_HEADERS, ...noindex });
+    res.end(req.method === 'HEAD' ? undefined : adminHtml.replaceAll('__CSP_NONCE__', nonce));
+  }
+
   // ---------- static ----------
   async function serveStatic(req, res, pathname) {
     const rel = PAGES[pathname] || pathname.slice(1);
@@ -440,7 +471,7 @@ export async function createApp(cfg = loadConfig()) {
     }
     const ext = path.extname(file);
     const cache = ext === '.woff2' ? 'public, max-age=31536000, immutable' : ext === '.html' ? 'no-cache' : 'public, max-age=3600';
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, 'Content-Security-Policy': CSP, ...BASE_HEADERS, ...(pathname === '/admin' ? { 'X-Robots-Tag': 'noindex' } : {}) });
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cache, 'Content-Security-Policy': CSP, ...BASE_HEADERS });
     res.end(req.method === 'HEAD' ? undefined : data);
   }
 
@@ -457,6 +488,7 @@ export async function createApp(cfg = loadConfig()) {
       }
       if (url.pathname.startsWith('/api/')) return await api(req, res, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
+      if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return await serveAdmin(req, res, url.pathname);
       return await serveStatic(req, res, url.pathname);
     } catch (err) {
       if (!err.status) log('unhandled error', { path: url.pathname, err: err.stack });

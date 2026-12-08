@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
+    "build": "npm --prefix admin-ui ci --no-audit --no-fund && npm --prefix admin-ui run build",
+    "dev:admin": "npm --prefix admin-ui run dev",
     "admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
     "backup": "node --disable-warning=ExperimentalWarning scripts/backup.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"

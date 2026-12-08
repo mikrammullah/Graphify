@@ -12,7 +12,10 @@ Launch site for a luxury clothing brand with a consent-based, moderated story wa
 | `lib/legal.js` | Consent wording, `CONSENT_VERSION`, required legal settings |
 | `lib/security.js` | Validation, limits, hashing, rate limiter |
 | `lib/notify.js` | Urgent alerts: webhook and email |
-| `public/` | Pages and their scripts (`index`, `admin`, `withdraw`, `privacy`, `terms`) and `styles.css` |
+| `public/` | Public pages and their scripts (`index`, `withdraw`, `privacy`, `terms`) and `styles.css` |
+| `admin-ui/` | Moderation desk at `/admin`: React app, built to `admin-ui/dist` by `npm run build` |
+| `admin-ui/src/routes/` | One file per desk screen; `_layout.tsx` holds sign-in check, sidebar, urgent banner |
+| `admin-ui/src/lib/api.ts` | Every `/api/admin` call and its response type |
 | `public/_explore/` | Temporary hero previews; delete once a direction is built |
 | `scripts/` | `create-admin.js`, `backup.js` (SQLite only) |
 | `test/server.test.js` | All tests |
@@ -28,10 +31,12 @@ Launch site for a luxury clothing brand with a consent-based, moderated story wa
 | Consent or legal wording | `lib/legal.js`, then `public/privacy.html` / `public/terms.html` |
 | New setting | `server.js` (`loadConfig`), `.env.example` |
 | Database change | `lib/db.js` (both stores) |
-| Removal or withdraw flow | `server.js`, `public/withdraw.js`, `public/admin.js` |
-| Look and feel | `public/index.html`, `public/styles.css` |
+| Removal or withdraw flow | `server.js`, `public/withdraw.js`, `admin-ui/src/components/Desk/RemovalCard.tsx` |
+| Moderation desk screen | `admin-ui/src/routes/`, `admin-ui/src/components/Desk/` |
+| Look and feel, public site | `public/index.html`, `public/styles.css` |
+| Look and feel, desk | `admin-ui/src/index.css` (brand tokens), `admin-ui/src/components/ui/` |
 | Deploy question | `README.md` |
 
 ## The one rule
 
-Run `npm test` before every commit, and walk the change-impact list in `CONTEXT.md`: a change that skips a listed partner ships a bug.
+Run `npm test` (and `npm run build` if `admin-ui/` changed) before every commit, and walk the change-impact list in `CONTEXT.md`: a change that skips a listed partner ships a bug.

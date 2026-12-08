@@ -242,10 +242,62 @@ for (const backend of backends) {
       assert.equal(c.legal.slaHours, 72);
       assert.equal(c.legal.minAge, 16);
       assert.match(c.consent.site, /Maison Atelier/);
-      for (const p of ['/privacy', '/terms', '/withdraw', '/admin']) assert.equal((await get(p)).status, 200, p);
+      for (const p of ['/privacy', '/terms', '/withdraw']) assert.equal((await get(p)).status, 200, p);
     });
   });
 }
+
+describe('moderation desk (admin-ui build) serving', () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'stories-desk-'));
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'stories-dist-'));
+  fs.mkdirSync(path.join(dist, 'assets'));
+  fs.writeFileSync(path.join(dist, 'index.html'), '<meta property="csp-nonce" nonce="__CSP_NONCE__"><script type="module" src="/admin/assets/app-abc123.js" nonce="__CSP_NONCE__"></script>');
+  fs.writeFileSync(path.join(dist, 'assets', 'app-abc123.js'), 'console.log(1)');
+  let server, base;
+  const start = async (adminDist) => {
+    server = (await createApp(loadConfig({ DATA_DIR: dataDir, ADMIN_DIST_DIR: adminDist }))).listen(0);
+    base = `http://127.0.0.1:${server.address().port}`;
+  };
+  const stop = () => new Promise((r) => server.close(r));
+
+  test('every desk screen gets the app page with a fresh nonce matching its CSP', async () => {
+    await start(dist);
+    try {
+      const nonces = [];
+      for (const p of ['/admin', '/admin/', '/admin/stories/pending', '/admin/removals/open']) {
+        const res = await fetch(base + p);
+        assert.equal(res.status, 200, p);
+        assert.equal(res.headers.get('x-robots-tag'), 'noindex');
+        assert.equal(res.headers.get('cache-control'), 'no-store');
+        const html = await res.text();
+        assert.ok(!html.includes('__CSP_NONCE__'), 'placeholder replaced');
+        const nonce = /nonce="([^"]+)"/.exec(html)[1];
+        assert.ok(res.headers.get('content-security-policy').includes(`style-src 'self' 'nonce-${nonce}'`));
+        assert.doesNotMatch(res.headers.get('content-security-policy'), /unsafe-inline/);
+        nonces.push(nonce);
+      }
+      assert.equal(new Set(nonces).size, nonces.length, 'nonce differs per request');
+
+      const asset = await fetch(base + '/admin/assets/app-abc123.js');
+      assert.equal(asset.status, 200);
+      assert.match(asset.headers.get('content-type'), /javascript/);
+      assert.match(asset.headers.get('cache-control'), /immutable/);
+      assert.equal((await fetch(base + '/admin/assets/missing.js')).status, 404);
+      assert.equal((await fetch(base + '/admin/assets/..%2findex.html')).status, 404);
+      // Public pages keep the strict CSP with no style nonce.
+      assert.doesNotMatch((await fetch(base + '/')).headers.get('content-security-policy'), /nonce/);
+    } finally { await stop(); }
+  });
+
+  test('a missing build says how to fix it instead of a blank page', async () => {
+    await start(path.join(dist, 'not-built'));
+    try {
+      const res = await fetch(base + '/admin');
+      assert.equal(res.status, 503);
+      assert.match(await res.text(), /npm run build/);
+    } finally { await stop(); }
+  });
+});
 
 describe('pure functions and config', () => {
   test('validation: consent, username, reserved names, spoofed audio', () => {
