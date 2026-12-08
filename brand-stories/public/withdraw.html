@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/styles.css" />
+  <meta name="robots" content="noindex" />
+  <title>Withdraw your story</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner"><a class="wordmark" href="/" data-cfg="brandName">Maison Atelier</a><nav aria-label="Primary"><ul class="nav"><li><a class="nav-cta" href="/#stories">Stories</a></li></ul></nav></div>
+  </header>
+  <main class="wrap page">
+    <h1>Withdraw your story</h1>
+    <div id="with-link" hidden>
+      <p>This permanently deletes your story and any voice recording from our site, whether it is waiting for review or already published. It cannot be undone.</p>
+      <button type="button" class="btn btn-primary" id="withdraw-btn">Withdraw and delete my story</button>
+      <p class="error" id="withdraw-err" role="alert"></p>
+    </div>
+    <p id="done" class="success" hidden tabindex="-1">Your story and recording have been deleted.</p>
+    <div id="no-link" hidden>
+      <p>The fastest way is the private link you were given after submitting. It starts with <code>/withdraw#</code> and removes your story immediately.</p>
+      <h2>Lost your link? Request removal</h2>
+      <p>We'll check the story is yours, remove it, and email you. We act within <span data-cfg="slaHours"></span> hours, and at the latest within one month as the law requires.</p>
+      <form id="removal-form" class="story-form" novalidate>
+        <div class="field">
+          <label for="r-username">Username on the story</label>
+          <input id="r-username" name="username" maxlength="25" required aria-describedby="r-username-err" />
+          <p id="r-username-err" class="error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="r-email">Your email</label>
+          <input id="r-email" name="email" type="email" autocomplete="email" maxlength="200" required aria-describedby="r-email-hint r-email-err" />
+          <p id="r-email-hint" class="hint">Used only to handle this request. Deleted <span data-cfg="removalRetentionDays"></span> days after we finish.</p>
+          <p id="r-email-err" class="error" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="r-message">Anything that helps us confirm it's yours <span class="optional">(optional)</span></label>
+          <textarea id="r-message" name="message" rows="4" maxlength="1000" placeholder="For example, the story's title and roughly when you sent it"></textarea>
+        </div>
+        <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+        <p id="r-form-err" class="error form-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary" id="r-submit">Send removal request</button>
+      </form>
+      <p id="r-done" class="success" hidden tabindex="-1"></p>
+    </div>
+  </main>
+  <script type="module" src="/brand.js"></script>
+  <script type="module" src="/withdraw.js"></script>
+</body>
+</html>
