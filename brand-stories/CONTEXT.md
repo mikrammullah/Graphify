@@ -31,10 +31,11 @@ What a change in one place forces elsewhere. Code is the home of every fact; thi
 
 ## Facts that live in code
 
+- Homepage hero ("Voices First", chosen 2026-12-08 over a full-bleed cover and a collection index): features the newest published story with a recording, else the newest with text. `public/hero.js`.
+
 - `/admin` serving (nonce, immutable assets, 503 if unbuilt): `serveAdmin` in `server.js`. Tests point it at a fake build with `ADMIN_DIST_DIR`.
 - Third-party code and licences in the desk: `admin-ui/THIRD_PARTY_NOTICES.txt`.
 
 ## Known leftovers
 
-- `public/_explore/`: hero previews, not linked from the site. Delete when a hero is chosen and built.
-- Placeholder product names and grey image blocks in `public/index.html`.
+- Placeholder product names, grey image blocks, and the hero's no-stories-yet line in `public/index.html`.

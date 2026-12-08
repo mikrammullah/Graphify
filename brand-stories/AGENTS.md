@@ -16,7 +16,6 @@ Launch site for a luxury clothing brand with a consent-based, moderated story wa
 | `admin-ui/` | Moderation desk at `/admin`: React app, built to `admin-ui/dist` by `npm run build` |
 | `admin-ui/src/routes/` | One file per desk screen; `_layout.tsx` holds sign-in check, sidebar, urgent banner |
 | `admin-ui/src/lib/api.ts` | Every `/api/admin` call and its response type |
-| `public/_explore/` | Temporary hero previews; delete once a direction is built |
 | `scripts/` | `create-admin.js`, `backup.js` (SQLite only) |
 | `test/server.test.js` | All tests |
 | `Dockerfile`, `docker-compose.yml`, `Caddyfile`, `.env.example` | Deployment |
@@ -33,7 +32,7 @@ Launch site for a luxury clothing brand with a consent-based, moderated story wa
 | Database change | `lib/db.js` (both stores) |
 | Removal or withdraw flow | `server.js`, `public/withdraw.js`, `admin-ui/src/components/Desk/RemovalCard.tsx` |
 | Moderation desk screen | `admin-ui/src/routes/`, `admin-ui/src/components/Desk/` |
-| Look and feel, public site | `public/index.html`, `public/styles.css` |
+| Look and feel, public site | `public/index.html`, `public/styles.css`; homepage hero logic in `public/hero.js` |
 | Look and feel, desk | `admin-ui/src/index.css` (brand tokens), `admin-ui/src/components/ui/` |
 | Deploy question | `README.md` |
 

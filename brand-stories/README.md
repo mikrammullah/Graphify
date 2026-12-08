@@ -143,4 +143,5 @@ This tests SQLite + local disk. To test Postgres + S3 as well, set `TEST_DATABAS
 - **Spam limits are per app instance.** They're kept in memory, so with several instances each enforces its own limit. The login limit is affected the same way.
 - **No moderator 2FA or reset-password email.** Use the `create-admin` script.
 - **Lost-link verification is manual.** A moderator decides whether the requester really wrote the story.
-- **Placeholders remain:** product names and the grey image blocks in `public/index.html`.
+- **Placeholders remain:** product names, the grey image blocks, and the homepage line shown until the first story is published, all in `public/index.html`.
+- **The homepage features a story automatically:** the newest published story with a recording (else the newest with text). Unpublish a story to stop featuring it.

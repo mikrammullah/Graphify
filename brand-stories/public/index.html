@@ -27,20 +27,32 @@
   </header>
 
   <main id="main">
-    <!-- Editorial hero: tagline left, headline right, full-width image below -->
+    <!-- Hero, "Voices First": a published story leads, the brand line follows (hero.js fills it in). -->
     <section class="hero wrap" aria-labelledby="hero-title">
-      <p class="eyebrow">Collection 01 · Winter 2026</p>
-      <div class="hero-copy">
-        <h1 id="hero-title">Clothing that carries <em>a life</em>, not a logo.</h1>
-        <p class="lede">Cut slowly, made in small runs, and finished with the stories of the people who wear it. Our first collection opens with yours.</p>
-        <div class="actions">
-          <a class="btn btn-primary" href="#collection">Discover the collection</a>
-          <a class="btn btn-ghost" href="#share">Tell your story</a>
+      <div class="hero-text">
+        <p class="hero-kicker" id="hero-kicker">From the story archive</p>
+        <figure class="hero-quote">
+          <!-- Shown until the first story is published. Placeholder copy: replace with your own. -->
+          <blockquote id="hero-quote">“Tell us where your clothes have been. The first stories will open this archive.”</blockquote>
+          <figcaption>
+            <span id="hero-attribution"><strong data-brand>Maison Atelier</strong></span>
+            <button type="button" class="play" id="hero-play" hidden><span class="play-icon" aria-hidden="true"></span><span id="hero-play-label">Hear it in their voice</span></button>
+            <a href="#stories" id="hero-more">Read the stories</a>
+          </figcaption>
+        </figure>
+        <audio id="hero-voice" preload="none"></audio>
+        <div class="hero-brand">
+          <p class="eyebrow">Collection 01 · Winter 2026</p>
+          <h1 id="hero-title">Clothing that carries <em>a life</em>, not a logo. Our first collection opens with your stories.</h1>
+          <div class="actions">
+            <a class="btn btn-primary" href="#share">Share your story</a>
+            <a class="btn btn-ghost" href="#collection">Discover the collection</a>
+          </div>
         </div>
       </div>
       <figure class="hero-image" role="img" aria-label="Campaign image placeholder — replace with your campaign photography">
         <span class="monogram" aria-hidden="true">MA</span>
-        <figcaption>Replace with campaign photography</figcaption>
+        <figcaption>Replace with campaign photography (portrait, 4:5)</figcaption>
       </figure>
     </section>
 
@@ -168,5 +180,6 @@
   </footer>
 
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/hero.js"></script>
 </body>
 </html>
